@@ -8,7 +8,7 @@ Rs 302.0 Cr stated, equity Rs 139.01 Cr against Rs 139.1 Cr).
 from pptx import Presentation
 import sys, collections
 
-SRC = "/mnt/user-data/uploads/48f30526-Kaamyabi_100MW_InvestorDeck_v1.5.pptx"
+SRC = "/mnt/user-data/uploads/Kaamyabi_100MW_InvestorDeck_v1.5.pptx"
 OUT = "/mnt/user-data/outputs/Kaamyabi_100MW_InvestorDeck_v1.6.pptx"
 hits = collections.Counter(); misses = []
 

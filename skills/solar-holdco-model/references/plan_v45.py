@@ -7,7 +7,7 @@ read from its own workbook.
 """
 import docx, sys, collections
 
-SRC = "/mnt/user-data/uploads/3e5afa4c-Kaamyabi_100MW_BusinessPlan_v4.4.docx"
+SRC = "/mnt/user-data/uploads/Kaamyabi_100MW_BusinessPlan_v4.4.docx"
 OUT = "/mnt/user-data/outputs/Kaamyabi_100MW_BusinessPlan_v4.5.docx"
 hits = collections.Counter(); misses = []
 

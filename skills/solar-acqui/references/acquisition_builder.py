@@ -18,28 +18,28 @@ P = {
  "seller":    "Seller Holdings Private Limited",
  "structure": "100% share sale, seller indicates debt-free at closing",
  "version":   "v3.0",
- "model_date":"18 December 2026",
+ "model_date":"<model date>",
  "valuation_date": "2027-01-01",
 
  # The source documents. Every external figure on the Sources sheet cites one of
  # these by key, so a reader checks the number against the paper it came from.
  "docs": {
   "Q":   ("Seller's diligence questionnaire",
-          "seller_questionnaire.xlsx", "18 Dec 2026"),
+          "seller_questionnaire.xlsx", "<doc date>"),
   "SA":  ("Seller's sale note",
-          "seller_sale_note.pdf", "18 Dec 2026"),
+          "seller_sale_note.pdf", "<doc date>"),
   "PM":  ("Kaamyabi platform model",
-          "Kaamyabi_100MW_PlatformModel_v1.1.xlsx", "18 Dec 2026"),
+          "Kaamyabi_100MW_PlatformModel_v1.1.xlsx", "<doc date>"),
   "BR":  ("Comparable A takeover report",
-          "comparable_takeover_report.pdf", "18 Dec 2026"),
-  "ACT": ("Income-tax Act 2025 and 1961", "Bare Act", "18 Dec 2026"),
+          "comparable_takeover_report.pdf", "<doc date>"),
+  "ACT": ("Income-tax Act 2025 and 1961", "Bare Act", "<doc date>"),
   "OWN": ("Kaamyabi's own operating record",
-          "Project Alpha and Project Beta, in-house", "18 Dec 2026"),
-  "POL": ("Kaamyabi investment policy", "Standing board parameter", "18 Dec 2026"),
+          "Project Alpha and Project Beta, in-house", "<doc date>"),
+  "POL": ("Kaamyabi investment policy", "Standing board parameter", "<doc date>"),
   "MKT": ("Lender indications, not yet documented",
-          "To be replaced by term sheets", "18 Dec 2026"),
+          "To be replaced by term sheets", "<doc date>"),
   "VIN": ("Our own cost benchmark by vintage",
-          "To be replaced by the Form 3CD schedule", "18 Dec 2026"),
+          "To be replaced by the Form 3CD schedule", "<doc date>"),
  },
 
  # the five commissioned phases, from the seller's questionnaire.

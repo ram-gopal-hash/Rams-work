@@ -125,7 +125,7 @@ Always include these in Section 5 / Section 13:
 ### Step 5 — Run the Generator Script
 
 ```bash
-cd /sessions/session/dpr_work
+cd /sessions/<session>/dpr_work
 node generate_dpr.js
 ```
 
@@ -140,7 +140,7 @@ If the script exits with a `SyntaxError`, the most common cause is an apostrophe
 Run validation after each generation:
 
 ```bash
-cd /sessions/session/dpr_work
+cd /sessions/<session>/dpr_work
 node -e "
 const fs = require('fs');
 const JSZip = require('jszip');
@@ -177,8 +177,8 @@ JSZip.loadAsync(fs.readFileSync('Odisha_10MW_PMKUSUM_DPR_DEV.docx')).then(zip =>
 ### Step 7 — Copy to Workspace
 
 ```bash
-cp /sessions/session/dpr_work/Odisha_10MW_PMKUSUM_DPR_DEV.docx \
-   "/sessions/session/mnt/DPR Generation/Odisha_10MW_PMKUSUM_DPR_DEV.docx"
+cp /sessions/<session>/dpr_work/Odisha_10MW_PMKUSUM_DPR_DEV.docx \
+   "/sessions/<session>/mnt/DPR Generation/Odisha_10MW_PMKUSUM_DPR_DEV.docx"
 ```
 
 Then use `mcp__cowork__present_files` to deliver the file link to the user.
@@ -231,7 +231,7 @@ Then use `mcp__cowork__present_files` to deliver the file link to the user.
 
 ## Script Location
 
-`/sessions/session/dpr_work/generate_dpr.js`
+`/sessions/<session>/dpr_work/generate_dpr.js`
 
 This is the master generation script. Do not delete or overwrite it — create versioned copies (e.g., `generate_dpr_v2.js`) if making structural changes.
 
