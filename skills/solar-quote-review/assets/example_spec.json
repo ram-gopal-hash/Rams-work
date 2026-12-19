@@ -1,10 +1,10 @@
 {
   "meta": {
-    "client": "Client A (residential, illustrative)",
+    "client": "Client A (Chennai, duplex villa)",
     "file_stub": "ClientA_QuoteReview",
     "version": "v1.0",
     "review_date": "2026-10-08",
-    "vendor": "Vendor X (EPC)",
+    "vendor": "Vendor X (Chennai EPC)",
     "decision": "Negotiate, do not sign as quoted",
     "decision_basis": "Price ~11% above top of market range; 95% advance before delivery; inverter/battery make not locked"
   },

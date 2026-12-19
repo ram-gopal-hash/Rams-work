@@ -1,16 +1,6 @@
 ---
 name: bess-model
-description: >
-  Price a BESS (Battery Energy Storage System) deal for G2G Kaamyabi as an operating lease or a
-  storage PPA, solving for the rental or tariff that hits a target post-tax equity IRR. Builds a
-  9-sheet Excel workbook: Summary, Value Stack, Assumptions, Debt Schedule, Lease Model, PPA Model,
-  Scenario Comparison, Sensitivity, Negotiation Points. Use whenever Ram mentions BESS, battery
-  storage, energy storage, storage PPA, battery lease, peak shaving, DG offset, ToD arbitrage, or
-  uploads a supplier battery quote and asks how to price it, lease it, or whether the deal works.
-  Trigger on casual phrasing too: 'does this battery deal make sense?', 'what should we charge for
-  storage?', 'run the numbers on this BESS quote'. Covers the customer value stack (DG offset, ToD
-  arbitrage, solar-surplus charging, any export regime) and the pricing corridor between G2G's IRR
-  floor and the customer's ceiling. For solar-only use solar-model.
+description: "Price a BESS deal for G2G Kaamyabi as a capacity lease, a share of the customer's verified saving, or a storage PPA, solving the price against whichever constraint binds — usually the lender's cover ratio, not the return threshold. Builds a 9-sheet Excel workbook. Use whenever Ram mentions BESS, battery storage, energy storage, storage PPA, battery lease, peak shaving, demand charge or maximum demand reduction, DG offset, ToD arbitrage, or uploads a supplier battery quote and asks how to price it or whether the deal works. Trigger on casual phrasing too: 'does this battery deal make sense?', 'what should we charge for storage?'. Covers the four-part value stack (demand charges, ToD arbitrage, diesel displacement, solar-surplus shifting), the GST structuring that decides whether input credit survives, and the corridor between G2G's floor and the customer's ceiling. For solar-only use solar-model; for the 100 MW platform line use solar-holdco-model."
 ---
 
 # BESS Financial Model — G2G Kaamyabi Format
@@ -21,16 +11,19 @@ _v1.1 — adds: Scenario Comparison as pricing source of truth; TV/warranty as n
 
 ## What This Skill Does
 
-Prices a behind-the-meter BESS deal from a supplier quote. Two structures, both solved to a target post-tax equity IRR:
+Prices a behind-the-meter BESS deal from a supplier quote. Three contract structures, named for what they are:
 
-- **Option A — Operating Lease:** flat monthly rental, full-service (G2G bears O&M + insurance). No volume risk.
-- **Option B — Storage PPA:** ₹/kWh on energy discharged. Volume risk sits with G2G unless a take-or-pay floor is contracted.
+- **Capacity lease:** ₹/kW/month on the power held ready at the customer's billed peak, plus a small ₹/kWh throughput fee. The host keeps the demand-charge upside above the reserved power. Taxable as a service, so the input credit survives, and almost all revenue is insulated from a volume shortfall.
+- **Shared savings:** a percentage of what the customer measurably saves, 60–90% depending on the deal. The customer puts up no capital and pays nothing if nothing is saved. Also taxable as a service, but it brings baselining into the contract: agree the baseline, the measurement method, a reset rule for a material change of use, and a dispute route before signing.
+- **Storage PPA:** ₹/kWh on energy discharged. The simplest to explain and the worst on two counts. It reaches only the energy stream, so a demand-charge saving is out of its reach at any rate; and billing per unit of electricity reads as a supply of electrical energy, which is exempt and puts the whole input credit at risk under Section 17(2).
 
-Both are **tolling structures**. G2G owns and operates the battery; the customer supplies the charging energy. This single fact drives the whole architecture — see "The Tolling Insight" below.
+All three are **tolling structures**. G2G owns and operates the battery; the customer supplies the charging energy. This single fact drives the whole architecture — see "The Tolling Insight" below.
+
+**Price all three to the same return and they produce the same base-case cash flows.** Model the cash flow once and let a comparison sheet carry the pricing expressions and the downside, because the downside is the only place the structures separate. Shave 20% off discharge and a capacity lease keeps about 98% of revenue, a shared-savings deal about 85%, and a per-kWh PPA 80%, because a volume shortfall leaves the demand charge untouched. That table is the most useful page in the workbook for a negotiation.
 
 Two deliverables, always:
 1. The `.xlsx` workbook (live formulas; static Python-solved grids where a solver is unavoidable).
-2. A chat summary: solved lease rental | solved PPA tariff | min DSCR | **the corridor** (ceiling − floor) | whether the deal exists.
+2. A chat summary carrying **one priced case**: the price in each of the three expressions, the return it produces, the cover ratio, and whether it clears the platform threshold.
 
 ---
 
@@ -91,9 +84,10 @@ Required from the user (ask, do not assume):
 | Parameter | Notes |
 |---|---|
 | Supplier quote | The document itself |
-| Target equity IRR | Default (illustrative): **18% post-tax** |
-| Debt:equity and rate | Default (illustrative): **70:30 @ 10.5%** |
-| Tenure(s) to price | Default: price 5 / 7 / 10 side by side |
+| Target equity IRR | G2G standard: **18% post-tax** |
+| Debt:equity and rate | G2G standard: **70:30 @ 10.5%** |
+| Contract tenure | **One.** Price the contracted term. Tenor and gearing belong on Sensitivity |
+| Cover ratio required | Ask. 1.30x at 70% gearing is the working figure |
 | Cycles/day | **Ask, then sensitise anyway.** Never accept a single number quietly. |
 | DG-offset share of discharge | Decides the customer's ceiling. Get outage hours / fuel logs. |
 | Solar surplus available | kWh/day, monsoon-adjusted annual average |
@@ -104,6 +98,7 @@ Defaults (state them, let the user override):
 | Parameter | Default | Why |
 |---|---|---|
 | Capex adder | 12% of supply | Client-scope items excluded from ex-works quotes |
+| Installed cost sanity band | See below | A quote outside it needs explaining, in either direction |
 | DoD | 90% | LFP usable window |
 | Availability | 95% | Typical supplier guarantee; negotiate up |
 | RTE | 86% | AC-to-AC incl. chiller aux load |
@@ -112,8 +107,53 @@ Defaults (state them, let the user override):
 | O&M escalation | Per supplier schedule | Do not invent one |
 | Insurance | 0.35% of capex p.a. | All-risk, lessor's scope |
 | Debtor days | 30 | Monthly billing |
-| Max debt tenure | **7 years** | Lenders will not go 10 on BESS today |
-| Customer min saving | 20% | Ceiling = net value × (1 − this). Make it an input. |
+| Max debt tenure | **Contract term less a 2–3 year tail** | See "Debt tenor is set by the contract" below |
+| Minimum cover ratio | **1.30x** at 70:30 | The constraint that usually binds. Make it an input and solve the price against it |
+| Customer min saving | 20% | Ceiling = net value × (1 − this). Make it an input. It also caps any shared-savings share at 80% |
+
+### Price against the constraint that binds, and ship one case
+
+At 70% gearing on a battery the **cover ratio binds before the return threshold does**. Solving the price to the return and then reporting a DSCR shortfall, with two or three remedies beside it, is showing your working. Ram's instruction, December 2026: *"investors don't want us to provide unnecessary scenarios... they expect us to model something that will clear. If we say 1.3 is what DSCR is required for 70% gearing, then we should price for that. Avoid trying to do arithmetic gymnastics."*
+
+So: put the required cover ratio in a single input cell, solve the price against it, and report the resulting project and equity returns as a pass or fail against the threshold. One priced case on the summary. Tenor, gearing and every other lever go on Sensitivity, where a lender expects them and where they do not interrupt the answer.
+
+### Deriving the throughput fee instead of choosing it
+
+Under a capacity lease the two legs want a principled split, because an arbitrary one becomes the whole negotiation. The throughput fee compensates one thing: the warranty life each discharged unit consumes.
+
+```
+₹/kWh throughput = capex × cell share ÷ warranty cycles ÷ usable kWh per cycle
+```
+
+Cells are the replaceable half of an LFP system at 45–55% of installed cost, and that range moves the answer very little. On a ₹95.84 L / 522 kWh system at 8,000 cycles it gives ₹1.34/kWh, about a tenth of revenue, leaving the capacity leg to carry the rest. You can show a customer the derivation, which you cannot do with a round number.
+
+Expect the capacity rate to land well above the demand charge it replaces — ₹1,462/kW/month against ₹560/kVA at Site B. Do not fix that by loading the throughput leg, which trades ₹17 L of input credit for presentation. Present the capacity charge against the whole saving instead. If the customer insists on a per-kW comparison, the honest answer is that their ₹560/kVA buys demand supply while ours buys a dispatchable asset that also delivers the ToD saving.
+
+### Installed cost — what the 2026 market says
+
+Check the quote against the band for **that system's own size**, not the size of the order:
+
+| System | Installed, ex-GST |
+|---|---|
+| 100–500 kWh | ₹25,000–40,000/kWh |
+| 500 kWh – 2 MWh | ₹18,000–25,000/kWh |
+| 2–10 MWh | ₹20,000–28,000/kWh |
+| 10 MWh+, single system | ₹15,000–20,000/kWh |
+| Grid-scale turnkey | ₹12,500–16,500/kWh |
+
+LFP cells have fallen from about ₹12,000/kWh in 2022 to ₹6,000–7,500 now, so a quote anchored on older pricing is stale. A framework order across several sites saves 8–12% on racks, which is 4–6% of turnkey, because site works, switchgear and commissioning stay fixed per location: ten 2 MWh units do not buy at the 10 MWh+ rate.
+
+**Cost scales with two things, so read the quote as two.** The energy component moves with MWh and the inverter with MW, and power conversion plus MV equipment is 12–18% of a 4-hour system. A 2-hour system therefore costs roughly 15% more per kWh than a 4-hour one. Price the duration choice rather than assuming it: more inverter buys more demand-charge saving and more grid-service headroom, and on a high demand charge it usually pays for itself.
+
+### GST — structure the contract before pricing it
+
+BESS equipment is 18% under HSN 8507 since GST 2.0 on 22 September 2025. There is no concessional solar rate for batteries. On a ₹40 Cr system that is ₹7.2 Cr, and whether it is recovered is worth more than most of what the pricing solve argues about.
+
+**Do not bill per kWh discharged.** Supply of electrical energy is exempt, so a per-kWh bill risks reversal of the whole input credit under Section 17(2). An equipment lease, or an availability and peak-shaving service, is taxable and preserves it. Three further conditions, all of which need a CA's sign-off and none of which should be assumed:
+
+- The entity owning the asset needs taxable output in the **same state GSTIN**. Credit does not pool across group companies or across states, so a standalone SPV can end up holding capital-goods credit for years with no cash refund available.
+- Split the vendor invoice: containers and PCS are plant and machinery and are creditable; civil foundations, control rooms and permanent structures are a works contract and are barred under Section 17(5).
+- Claiming the credit means capitalising net of GST. You cannot take both the credit and depreciation on the same tax.
 
 ### Depreciation — the 15% vs 40% question
 
@@ -141,6 +181,14 @@ Two rules learned the hard way:
 
 Solved prices **fall** as tenure lengthens (longer amortisation beats the lower terminal value). That is a sales lever for locking customers in longer — say so.
 
+### Debt tenor is set by the contract, not by the battery
+
+There is no trade-off in tenor. Lengthen it and the equity return and the cover ratio both improve, because the annual debt service falls. At Site B, holding the price fixed: 7 years gives 22.91% equity and 1.26x, 8 years gives 24.30% and 1.37x, 10 years gives 27.18% and 1.57x. If a longer tenor is available, take it.
+
+What caps it is the **tail**. A lender wants the contracted cash flow to outlive the debt, so ten-year debt against a ten-year contract leaves nothing to cure from if anything slips. Two to three years of tail is conventional, which is where the "7 years on a battery" rule of thumb actually comes from. It is a lender's position, not a property of the asset.
+
+Which points at the real lever. **The contract is usually too short for the battery.** At one cycle a day against an 8,000-cycle warranty there are roughly twenty years of cycles in the asset, and calendar life at about fifteen years is what ends it. A ten-year contract therefore under-uses the asset and forces the short tenor. At Site B, a fifteen-year contract with twelve-year debt prices at 59% of the customer's saving instead of 72% for the same return, and clears the cover ratio unaided. Arguing contract length is a far stronger position than arguing the share percentage, and it costs the customer nothing they are using. Before modelling it, source the two inputs the quote will not cover: O&M beyond the quoted schedule, and salvage at the longer horizon.
+
 ### Scenario Comparison is the source of truth for tenure-specific pricing
 
 The live sheets follow the tenure toggle, but the *prices* are solver outputs — one solved pair per tenure, sitting static on Scenario Comparison. Toggling tenure without pasting the matching price into Assumptions leaves the model computing an IRR that is no longer 18%.
@@ -164,7 +212,28 @@ Do not model export regimes. Model the **opportunity cost of a solar-surplus kWh
 
 **Take solar surplus as a direct input (kWh/day, monsoon-adjusted).** Do not derive it from nameplate differences: a 530 kWp DC array against 400 kW demand does not yield 130 kW of surplus, because AC output peaks at ~75–85% of DC rating and the surplus is a bell-shaped sliver over a few midday hours. Nameplate arithmetic overstates it badly.
 
-**Discharge value:** DG-offset share × DG cost (~₹25/kWh) + peak-shave share × ToD peak rate. Blend them.
+**Discharge value has four parts, not two. Demand charges are usually the largest and are the easiest to leave out, because they have nothing to do with how many kWh move.**
+
+| Stream | How it is earned | Typical size |
+|---|---|---|
+| Demand charge reduction | Clipping billed kVA. Bills on the month's highest demand, so a brief spike sets the whole charge | ₹350–650/kVA/month. **30–70% of an industrial bill** |
+| Diesel displacement | Every unit shifted off the genset | The largest per-unit saving, and what separates a 2.5–3.5 year payback from a 4.0–5.5 one |
+| ToD arbitrage | Peak rate displaced, less the cost of putting the energy in | Narrow unless charged from solar surplus |
+| Solar-surplus shifting | Export credit forgone against the peak rate avoided | The widest spread of the four |
+
+Size the demand-charge saving off the **inverter rating**, not the MWh: it is a power service. A published Maharashtra case clips about 38% of inverter rating off billed demand, and 40–50% is a defensible planning range. Ask for twelve months of billed MD before trusting any of it.
+
+Two constraints bind that range, and both were found by building Site B. Neither is in any vendor case study.
+
+**Cap the clip at the power the battery sustains, not at the inverter.** Maximum demand is billed on a 15 or 30 minute block. Across that block the battery can only deliver what its daily energy budget allows while still meeting the discharge duty — `usable kWh ÷ discharge hours` — which on a 2-hour-rated system is well under the PCS rating. At Site B the inverter is 250 kW and 50% of it is 125 kW, but 446 usable kWh over a four-hour evening window sustains only 112 kW, so the clip is 112 kVA and the stream is ₹7.50 L, not ₹8.40 L. A deeper clip is available if the host accepts a shorter discharge window: price that as a design choice, never as free value.
+
+**Test whether the billed peak actually falls in the discharge window.** An evening battery does nothing for a site whose maximum demand is set at midday, and plenty of institutional and commercial loads peak in solar hours. Make the coincidence an explicit input — the share of months in which billed demand falls inside the discharge window — and sensitise it; halving it halves the largest stream. On a solar-plus-storage site the array is usually what makes the assumption hold: Site B averages 165 kW in solar hours against 129 kW in the evening, so without the 530 kWp array its peak would be set at midday, and with the array net grid demand in solar hours collapses and the billed peak migrates to the evening where the battery sits. State that dependency rather than assuming coincidence of 1.0, and settle it with twelve months of interval data.
+
+Demand charges and ToD are not double counting. One discharge reduces two separate line items on an Indian HT bill — the energy charge on the kWh moved and the demand charge on the kVA recorded — and both are real. What *is* double counting is claiming a clip larger than the discharge that earns the ToD saving.
+
+**Diesel is priced off the bulk rate, not the retail pump price.** Industrial and commercial users are barred from buying at retail outlets, and bulk diesel is crude-linked: it ran about ₹87.67/litre in early 2026 and ₹134.50 by mid-year, against a retail pump price near ₹95. At 0.25–0.30 litres/kWh that is **₹34/kWh of generator energy, not ₹25**. Net it of the energy that refills the battery — a published case study booked the gross fuel cost and reported a 23-month payback that is 29 months on the net.
+
+Get the genset's rating and its annual hours from an hour meter. The tiers are far apart and they decide the deal: urban commercial sites run 60–150 hours a year, industrial estates 750–1,200, weak-grid sites 1,500–2,500.
 
 ```
 Ceiling = (blended avoided cost − blended charging cost) × (1 − customer min saving)
@@ -176,6 +245,10 @@ If G2G also owns the solar, add an **internal memo** section: every charging ele
 ### Physical Feasibility — check before pricing anything
 
 Annual-energy arithmetic will happily produce a cycle count that no real site can deliver. A model that offsets 386,565 kWh/year looks fine on a spreadsheet and is impossible if the battery can only move 446 kWh in a day. **Run these checks before the pricing solve, not after.**
+
+**0. The cycle budget.** Every duty draws on the same battery. Peak shaving, diesel displacement and any state of charge held back for backup all consume the same cycles and the same stored energy — add one and you take from another. Published analyses routinely stack all three at full value; do not. If the deal promises backup, reserve the charge for it and cut the arbitrage depth proportionately, or say plainly that the battery is empty when the outage comes.
+
+Check the total against the warranty, not just against the physics. A performance warranty holding 70% state of health is written at **one cycle a day and 4,500–6,000 cycles**. Two a day exhausts it inside the asset's life and brings forward an augmentation — adding cells to restore the original usable energy — that no quote includes and most models omit.
 
 **1. The one-charging-window rule.** With solar-only charging, there is one sun per day, therefore one charging window, therefore:
 
@@ -210,11 +283,31 @@ discharge power = discharge kWh/day ÷ discharge window hours ≤ PCS kW
 
 Averages understate the peak: solar surplus is a bell curve, so midday can clip the PCS while the tails contribute little. Flag it as needing the hourly profile — annual totals cannot answer it.
 
+**5. The demand clip against sustained power.**
+
+```
+demand clipped  ≤  usable kWh ÷ discharge window hours
+```
+
+A clip above the sustained discharge power is energy the battery does not have. Put this check in the sheet rather than trusting the planning range.
+
 **Where these live:** on the Value Stack sheet with the deal verdict, **not** in the Summary reconciliation block. A physically infeasible configuration is not a broken model — it is a correct model reporting a real constraint. Same separation as the corridor.
 
 ### ToD inputs (Maharashtra / MSEDCL)
 
-Verify against the current MERC MYT order and, better, the customer's actual bill. As of the FY26–30 control period: peak 17:00–24:00 at +25% for HT/LT industrial, off-peak in the **solar hours 09:00–17:00** with a 25% rebate. Note the consequence — grid top-up charging happens in the same window as the solar surplus. Base energy charge is category-specific; never guess it.
+Verify against the current MERC order and, better, the customer's actual bill. Under MERC's order in Case No. 75 of 2025 dated 25 March 2026, for FY 2026-27 HT I(A):
+
+| Window | Hours | Rate |
+|---|---|---|
+| Night / normal | 00:00–09:00 | ₹8.44/kVAh |
+| Solar | 09:00–17:00 | −15% Apr–Sep, −25% Oct–Mar |
+| Peak | 17:00–24:00 | +25%, so ₹10.55 |
+
+Demand charge ₹650/kVA/month, plus ₹0.81/kVAh of wheeling at HT. Base energy charge is category-specific; never guess it.
+
+**That order removed the midnight-to-06:00 night rebate.** The consequence is commercial, not cosmetic: charging overnight now costs the full ₹8.44 to deliver ₹10.55, a spread of about ₹1.28/kWh after round-trip loss, against roughly ₹7.73 charging from the host's own surplus. Grid-charged arbitrage does not pay in Maharashtra, and since the only rebated window is the solar window, there is no second charging window either. Two-peak states — Tamil Nadu, Karnataka and Gujarat — have the windows but not a night rebate worth charging on.
+
+For net metering, the opportunity cost of a surplus unit is the MERC generic rooftop settlement rate, **₹2.82/kWh for FY 2026-27**, not a remembered ₹3.3.
 
 ---
 
@@ -274,6 +367,18 @@ Put these on the Summary sheet as live formulas reading OK / CHECK. They have ca
 - **CUMIPMT / CUMPRINC throw #NUM! when debt = 0** or the period exceeds the loan term. Gate with `IF(year <= debt_tenure, ..., 0)`.
 - **Cross-sheet references break on sheet names containing spaces** unless quoted: `'Debt Schedule'!C6`.
 - **Hardcoded values that don't move when assumptions change** — the failure mode of every model built by pasting a chat answer into Excel.
+- **Project IRR computed on a levered tax base overstates it.** Deducting interest for tax and then adding interest back to the cash flow leaves the debt tax shield inside an unlevered return. Run two tax blocks: an unlevered one with no interest deducted, which feeds the project IRR, and a levered one which feeds the equity IRR and the cash tax. Each needs its own loss carry-forward pool. At Site B the single-block version read 21.84% against a correct 20.96%, and it is the number that has to be comparable with the platform's Line Returns sheet.
+- **CUMIPMT and CUMPRINC must be gated with `IF`, not multiplied by a flag.** Multiplying by a tenure flag still evaluates the function, which errors past the loan term; `IF(year <= tenor, CUMIPMT(...), 0)` does not.
+- **Equity cash flow must subtract principal only.** Profit after tax has already had interest deducted, so `PAT + depreciation − (interest + principal)` charges the interest to equity twice. The correct line is `PAT + depreciation − principal`. Keep a separate debt-service row, interest plus principal, for the cover ratio and use it nowhere else. The symptom is an equity return *below* the project return, which should be impossible when the asset out-earns the post-tax cost of debt: at Site B it read 12.53% against a correct 22.91%. If you find yourself explaining why leverage is destroying value, check this row before writing the explanation.
+- **Unreferenced constants, including ones wearing a reference.** `=MWH*0+8000` is a hardcode that survives a scan for bare numbers. Every constant belongs on the sources sheet with its document and locator. Worth a validator that fails the build on any numeric literal outside that sheet which is not explicitly marked as solver output.
+
+### A validator you wrote reproduces the concepts you have wrong
+
+An independent recomputation catches transcription errors, broken ranges and stale references. It cannot catch a concept you have wrong, because you will write it the same way twice. The equity double-count above passed a 94-figure independent check. What caught it was a question about why the debt tenor was seven years. Treat a result that contradicts theory as a bug to find rather than a finding to explain, and when someone asks why a number looks odd, re-derive it before answering.
+
+### Report the verdict against the bar it is measured on
+
+A deal can clear one threshold and miss another, and saying only the harsher one is advocacy. Site B priced per kWh at the host's ceiling returns 17.25% unlevered — above the platform's 15% project threshold, below the 18% equity target the proposal was solved to. Both belong in the summary, named. The case for a share-of-saving structure there rests on the tax treatment and on reaching the demand charge at all, not on the per-kWh structure being impossible.
 
 ---
 
@@ -319,21 +424,25 @@ Every ask must name the model input it protects. Supplier quotes are systematica
 
 ## Step 8: The Chat Summary
 
-Lead with the corridor and whether the deal exists. Then the prices. Then what would change the answer.
+Lead with the priced case. Then the three expressions of it. Then the one or two inputs that would move it. Where the corridor is negative, say that first instead, because then there is no case to lead with.
 
 ```
-At 1 cycle/day this deal does not exist: floor ₹20.48/kWh vs ceiling ₹10.62 — corridor −₹9.86.
+Priced to a 1.30x cover ratio at 70% gearing: ₹21.75 L a year, 15.67% project IRR,
+24.45% to equity. Clears the 15% platform threshold.
 
-Solved to 18% post-tax:
-              5-year     7-year    10-year
-Lease/month   ₹2,69,710  ₹2,16,700 ₹1,93,530
-PPA (₹/kWh)   ₹20.48     ₹16.61    ₹15.00
-Min DSCR      1.36x      1.39x     1.24x
+The host keeps ₹8.42 L, 27.9% of their saving, against a 20% minimum.
 
-Two levers close the gap: cycles/day (2.0 brings the floor to ₹10.34) and DG-offset
-share (60% → 90% lifts the ceiling toward ₹17). Get the customer's outage hours and
-DG fuel logs before quoting anything.
+The same revenue, billed three ways:
+  capacity lease   ₹1,462/kW/month on 112 kW reserved, plus ₹1.34/kWh
+  shared savings   72.1% of the verified saving
+  storage PPA      ₹13.44/kWh against a ceiling of ₹14.28
+
+Two inputs carry the result and neither is in the quote: the demand charge on the
+bill, and whether the billed peak falls in the discharge window. Twelve months of
+electricity bills settle both.
 ```
+
+No alternative tenors, no remedies for a constraint you chose not to price against, no running commentary on what you considered. Those belong on Sensitivity if they belong anywhere.
 
 Close with the standard disclaimer: for discussion; tax treatment, Ind AS 116 lease classification, and lender terms need professional review.
 

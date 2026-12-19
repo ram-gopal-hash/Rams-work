@@ -41,7 +41,7 @@ Read `reference/registers.md` and pick one of:
 `contract`, `legal`, `dpr`, `bank`, `investor`, `article`, `post`, `email`.
 
 The register decides which rules fire. If it is genuinely ambiguous - the
-same project note is `email` to the counterparty, `investor` in a board pack,
+same Project Alpha note is `email` to the counterparty, `investor` in a board pack,
 `bank` as a loan annexure - ask. One question beats a rewrite.
 
 Check the no-touch list in `registers.md` before editing anything. Operative
@@ -262,6 +262,6 @@ inside the prose. Include reconciliation checks where numbers appear. For
 legal work, add the discussion-not-advice reminder. For financial models
 and projections, add the professional-review disclaimer.
 
-Save to the agreed project folder,
+Save to `iCloudDrive\Windows Downloads\Kaamyabi\` in the project subfolder,
 named `ProjectName_DocType_vX.Y`. Confirm the folder if unclear. Increment
 versions; never overwrite.

@@ -1,314 +1,221 @@
 ---
-name: solar-model
-description: >
-  Build an 8-sheet Indian rooftop solar project financial model (Excel .xlsx) for G2G Kaamyabi RESCO/Captive deals.
-  Triggers automatically whenever Ram mentions "solar model", "build a model", "financial model for [project]",
-  "model this project", "run the numbers", or provides solar project parameters (kW, tariff, EPC, PPA, etc.).
-  Also triggers when a new client or project is discussed and financial viability needs to be assessed.
-  Outputs a professional bank/investor-ready workbook: Verdict, Assumptions, Debt, Depreciation, FinCal, Project Summary, BE_Solver, Scenarios.
-  All values in Rs. Lakhs. Covers MAT/Normal Tax arbitrage, IT loss carry-forward, DSCR, equity/project IRR,
-  client security deposit as a zero-cost debt tranche, MIRR where IRR is multi-rooted, breakeven tariff and tenure,
-  and 6-table sensitivity heat maps including PPA tenure.
-  Use this skill even when the request is phrased casually (e.g., "what's the IRR on this one?", "does this deal work?", "run a quick model").
+name: "solar-model"
+description: Build a single-project Indian solar financial model as a nine-sheet Excel workbook, with live formulas throughout, tax loss carry-forward, a full MAT block, CFADS-basis DSCR and a self-testing reconciliation sheet. Triggers on "solar model", "build a model", "financial model for [project]", "run the numbers", "does this deal work", "what's the IRR", or whenever project parameters appear (kW, tariff, EPC cost, PPA tenor, sanction terms). Use for RESCO, OPEX, captive, DISCOM and PM-KUSUM single projects. For a portfolio or holdco use solar-holdco-model; for a bank DPR use solar-debt-feasibility.
 ---
 
-# Solar Project Financial Model — G2G Kaamyabi Format
+# Single-project solar financial model
 
-## What This Skill Does
+## Project IRR: one definition, and it is not CFADS
 
-Builds a complete 8-sheet Excel financial model for Indian rooftop/ground-mounted solar projects under the RESCO or Captive structure. The model is bank/investor-ready and follows the G2G internal format established for all Kaamyabi projects.
+**Project IRR is the total project cost discounted against EBITDA less a tax struck as
+if the asset carried no debt.** Not CFADS. The two differ by the interest tax shield,
+which is worth about 0.7 to 1.0 percentage points on a geared Indian solar project.
 
-Always produce two deliverables:
-1. The `.xlsx` workbook saved directly to the user's accessible folder
-2. A summary in the chat: Project IRR | Equity IRR (or MIRR) | Min DSCR | Payback
+This is the standard definition rather than a house preference:
 
----
+- Brealey, Myers and Allen, *Principles of Corporate Finance*: "Calculate taxes as if
+  the company were all-equity-financed. The value of interest tax shields is reflected
+  in the post-tax WACC formula."
+- Standard corporate finance teaching on free cash flow to the firm: "Interest expense
+  is not deducted from EBIT when we calculate NOPAT... financing costs such as interest
+  expense are not relevant and should be excluded from the analysis."
+- Project finance modelling practice: "A separate unlevered tax calculation feeds the
+  project internal rate of return. This keeps the project return separate from the
+  benefit of the interest tax shield."
+- Forvis Mazars lists the opposite as a common error: "Financing cash flows in the
+  project IRR. Project IRR uses unlevered cash flows."
 
-## Step 1: Collect Project Parameters
+The reasoning is simple enough to say to an investor in one line: if the tax in the
+project return depends on how much debt you raised, the measure no longer tells you
+whether the asset is any good, and the shield gets counted twice because the equity
+return already has it.
 
-Before running the model, you need a complete set of parameters. Pull them from:
-- Conversation context (user may have stated them)
-- An uploaded spreadsheet (read with pandas — look for rows with kW, tariff, EPC, etc.)
-- A previous model for the same project
+**So the model runs two tax blocks and they are not interchangeable.**
 
-If any **required** field is missing, ask for it before proceeding. Do not assume or fill with generic values for required fields.
-
-### Required Parameters
-
-| Parameter | Notes |
-|---|---|
-| Project name / client | e.g., "Client A" |
-| Location | State or city |
-| Structure | "Rooftop RESCO" or "Captive Ground Mounted" |
-| DC capacity (kW) | Nameplate installed |
-| AC capacity (kWp) | Inverter output. **If blank, use DC and say so — conservative for O&M** |
-| Generation per kWp/yr | kWh/kWp/yr, DC basis |
-| Tariff | Rs./kWh |
-| PPA tenure | Years |
-| EPC rate | Rs./kW, ex-GST |
-| Debt tenure | Years |
-
-### Four questions to ask before modelling anything
-
-These move the answer most, and an EPC input template never contains them. Ask before building, not after.
-
-1. **What happens to the asset at the end of the PPA?** Buyout at a price / PPA extends / hard stop with residual value / **handed over free**. On short-tenure deals this single input swings equity IRR by 20+ points. Free handover means terminal value = 0 and there is no tail.
-2. **Debt tenure**, if not stated. Default is co-terminus with the PPA.
-3. **GST treatment** — creditable (capex base = ex-GST) or not creditable (capitalise the full incl-GST cost, which then becomes the depreciation and financing base).
-4. **Is there a client security deposit, and is it refunded?** If yes, apply the deposit rules below.
-
-### Parameters With G2G Defaults (confirm or override)
-
-| Parameter | G2G Default | Notes |
+| | Tax base | Feeds |
 |---|---|---|
-| Equity % | 30% | Applied to full capex unless told otherwise |
-| Debt % | 70% | |
-| Interest rate | 10% pa | |
-| O&M rate | Rs.350/kWp/yr (AC basis) | Rs.600 where the EPC quotes it |
-| O&M escalation | 5% pa | |
-| Insurance | 0.7% of capex base pa | Ram often specifies 0.2% — always confirm |
-| Land lease | Rs.0 L pa | Add if ground-mounted |
-| Land escalation | 5% pa | |
-| Security deposit | Rs.0 L | If present, treat as a 0% debt tranche |
-| Return deposit at end | No | |
-| GST on EPC | 8.9% | Creditable unless told otherwise |
-| Degradation Yr 2 | 2.5% | EPC templates often quote 0.6% |
-| Degradation Yr 3+ | 0.7% pa | |
-| IT Dep rate | 40% WDV | Accelerated depreciation |
-| Book Dep rate | 20% WDV | For MAT computation |
-| Normal Tax rate | 25.17% | |
-| MAT rate | 15.6% | |
-| MIRR finance / reinvest | 10% / 8% | Only used where IRR is multi-rooted |
-| Hurdle rate | 15% equity IRR | For breakeven calc |
-| COD FY | FY 2026-27 | |
-| Bank | TBD | |
-| Client credit rating | BBB | |
-| Version | v1.0 \| [current month-year] | |
+| Levered, `TAX` | EBITDA + DSRA interest − interest − depreciation | CFADS, DSCR, PAT, equity IRR |
+| Unlevered, `UTAX` | EBITDA + DSRA interest − depreciation | Project cash flow, project IRR |
 
----
+Each carries its own loss pool and its own MAT position. Reusing one for both jobs is
+what this skill got wrong until December 2026: `PCF` was set to `CFADS`, and the
+Returns sheet labelled the result "post-tax, unlevered" when it was neither. The
+regression baselines moved 0.72 points when it was fixed, from 12.6851% to 11.9650%.
 
-## Step 2: Build the Model
+Two checks on the Checks sheet guard it. The unlevered charge can never fall below the
+levered one, because removing a deduction can only raise taxable income. And project
+cash flow must equal EBITDA less the unlevered tax, which fails loudly if anyone points
+it back at CFADS.
 
-Read the full builder script from `references/builder_template.py`. This is the canonical implementation — adapt the `p = { ... }` parameter dict at the top for the new project, then run it.
+**CFADS keeps the tax actually paid.** Cover is about what leaves the bank account, so
+the levered figure is right there and the unlevered one would be wrong. The two
+conventions sit one row apart on the Cash Flow sheet and the only thing keeping them
+straight is the labelling. Do not relabel either.
 
-**Critical rule:** the financial engine is battle-tested. Change only:
-- The `p = { ... }` project dict at the top
-- Output file path
-- Scenario ranges (scale them to the project's base parameters)
+## The one rule
 
-### Engine corrections — v2.0
+**Edit only the `P` dictionary at the top of `references/builder_template.py`. Never edit the engine below the line.**
 
-`references/builder_template.py` **v2.0 already has all three fixes applied**. Confirm they are present before running (grep for `deposit_in_equity` and `def mirr`). If you are looking at an older copy, apply them by hand — the first two are silent, and produced a 63% equity IRR on a deal whose true equity return was zero.
+Everything in the workbook is generated from `P`: every sheet, every formula,
+every cross-reference, every row height. The engine addresses every column by key, so inserting a line item leaves
+every formula pointing where it should. That failure mode cost a full rebuild of a validated model in December
+2026 and is the reason this skill is shaped the way it is.
 
-**Fix 1 — deposit refund had the wrong sign.** Refunding the client's money is an outflow, not an inflow. Latent whenever `security_l = 0`, which was true of both bundled examples.
+## Workflow
 
-```python
-# OLD (wrong):
-extra = p['security_l'] if (yr == n and p['return_deposit'] == 'Yes') else 0.0
-# v2.0:
-extra = (-p['security_l']
-         if (yr == n and p['return_deposit'] == 'Yes' and dep_in_eq)
-         else 0.0)
+```bash
+cd references
+# 1. edit the P dictionary only
+python3 -I builder_template.py
+# 2. compute the formulas (openpyxl writes no cached values)
+python3 /mnt/skills/public/xlsx/scripts/recalc.py <outfile> 240
+# 3. three-pass validation: recomputation, second route, rendering
+python3 -I ../scripts/validate.py <outfile>
 ```
 
-**Fix 2 — `deposit_in_equity` toggle**, so both views come from one engine.
+`validate.py` exits non-zero on any failure. **Do not send a workbook until it
+exits zero.** A green `recalc.py` proves the formulas evaluate; it says nothing
+about whether they are right.
 
-```python
-# OLD:  net_equity = equity - p['security_l']
-# v2.0:
-dep_in_eq  = p.get('deposit_in_equity', True)
-net_equity = equity - (p['security_l'] if dep_in_eq else 0.0)
+Before shipping any change to the engine, run the suite:
+
+```bash
+python3 -I scripts/run_tests.py
 ```
 
-**Fix 3 — `npv()`, `mirr()` and `sign_changes()` helpers**, plus `build_workbook` now reports MIRR automatically when `sign_changes(eq_cfs) > 1`.
+Six cases: the SPV Beta regression, normal regime, accelerated
+depreciation surrendered, GST creditable, level annuity, and a rooftop C&I deal
+on gearing rather than a sanctioned amount. All six must pass.
 
----
+## Filling in P
 
-## Client Security Deposit — G2G house treatment
-
-A client security deposit is **a zero-cost debt tranche**. Not equity, not free money. Model it as:
-
-- **Drawn at Year 0**, alongside bank debt, as a source funding the capex
-- **Zero interest cost** — contrast it explicitly with the bank tranche
-- **Bullet refund in the final PPA year** as a cash outflow
-- It **displaces promoter equity**; it does not reduce the project cost
-
-Set `deposit_in_equity=True` and `return_deposit='Yes'`, then present the stack as:
-
-```
-USE     Capitalised project cost                    X
-SOURCE  Bank term debt   (debt_pct × capex, @rate)  A
-SOURCE  Client deposit   (0% cost, bullet refund)   B
-SOURCE  Promoter equity  (balancing figure)         C = X − A − B
-CHECK   Sources − Uses must equal nil
-```
-
-Always state effective gearing: `(A + B) / X` is the true debt-like share. 70% bank debt plus an 18% deposit is 88% geared, not 70%.
-
-**Ask when the deposit is material:** is the 70:30 split applied to **full capex** (bank debt sized on project cost, deposit displaces equity) or to **capex net of the deposit** (bank debt sized on the residual)? Materially different debt quantum and interest cost. Default to the former and flag the alternative.
-
-### IRR is not a valid metric when a deposit is refunded
-
-A refunded deposit adds a **second sign change** to the equity stream (`−, +, +, …, −`). That produces multiple IRR roots or none, and the bisection solver will silently return a spurious high number or `None`. Both are wrong.
-
-**Rule:** if `sign_changes(eq_cfs) > 1`, report **Equity MIRR** (finance 10%, reinvest 8%) and **Equity NPV at the hurdle rate**. Write "IRR undefined — multi-rooted" in the workbook rather than quoting a figure. Also report the clean single-root comparator (`deposit_in_equity=False`, equity = full `equity_pct × capex`) so the reader has one well-behaved number.
-
-Explain MIRR to the reader in one line — *outflows discounted to Year 0 at the funding rate, inflows compounded to the final year at the reinvestment rate, then the single annual rate linking the two* — and show the two totals so the arithmetic is checkable. State the reinvestment rate as an Assumed line; it is a choice, not a fact.
-
-Beware: when the equity position is partly a borrowing position, **NPV rises with the discount rate**. A positive NPV at the hurdle does *not* mean the deal clears the hurdle. Say so rather than letting the sign mislead.
-
-### Check the final-year cash hole
-
-Compute `Yr-n DSCR including the refund = EBITDA / (debt service + deposit)`. If the deal also hands the asset over free, there is no residual to sell against the refund and the promoter funds the gap out of pocket. Show the bridge line by line and quantify the shortfall. Suggested fixes: stagger the refund over the last three years, offset it against final-year energy invoices, or make handover conditional on forfeiture.
-
----
-
-## Short-tenure / free-handover structures — read before reporting a result
-
-When the PPA is short (≤ 7 years) and the asset is handed over free:
-
-- **Terminal value is zero.** The tail is where RESCO money is made; the structure gives it away.
-- **Lead with Project IRR**, not equity IRR. Unlevered, single-rooted, immune to financing tricks.
-- Report the **money multiple** on capex over the PPA. 1.2x over 5 years is ~7%, and saying it that way makes the problem obvious without a model.
-- **Cheap or zero-cost funding does not fix a bad asset.** Project IRR is unchanged by the capital stack. State this explicitly — it is the most common misread.
-- Watch for the split verdict: **bank DSCR can pass while equity earns nothing.** "A lender can approve this deal" is not evidence the deal works for G2G. Report both.
-- **Tenure is almost always the cheapest lever.** Capex is sunk at Year 0 and bank debt retires at the end of the debt tenure, so every year beyond that flows to equity unlevered. Quantify the trade explicitly: *one extra PPA year is worth Rs.X/kWh of tariff.* That is the number to take into the negotiation.
-
----
-
-## Scenario Range Guidelines
-
-Six heat map tables, ranges centred on the project's base values. Tables 4–6 are built into `build_scenarios()` in v2.0 and use `p['scen_tenures']` (default `[5,6,7,8,9,10,12,15,20,25]`).
-
-**Table 1 — EPC Rate × Units per kWp (Equity IRR)**
-- EPC range: ±25% from base, 11 steps
-- Units range: base ±20%, 12 steps, include base value
-
-**Table 2 — EPC Rate × Interest Rate (Equity IRR)**
-- EPC range: same 11 steps as Table 1
-- Interest range: 8% to 13%, 11 steps of 0.5%
-
-**Table 3 — Units per kWp × Tariff (Project IRR)**
-- Units range: same 12 steps as Table 1
-- Tariff range: base ±45%, 11 steps
-
-**Table 4 — PPA Tenure × Tariff (Project IRR)**
-- Terminal value stays nil in every cell — note this on the sheet
-
-**Table 5 — PPA Tenure × Tariff (Equity MIRR)**
-- Same axes as Table 4. MIRR, not IRR, and say why on the sheet.
-
-**Table 6 — PPA Tenure × EPC/Capex Rate (Project IRR)**
-
-Tables 4–6 are what Ram reads first on any short-tenure deal. Read down a column to see what an extra year buys at zero incremental capex.
-
-## Output Path
-
-Save to the user's mounted folder, named `{ProjectName}_SolarModel_v{X.Y}.xlsx`. If no folder is connected, deliver in chat and ask where it should land. Never overwrite — increment the version.
-
----
-
-## Step 3: Run and Verify
-
-Run these reconciliation checks and state the result:
-
-1. **Sources − Uses = 0** (bank debt + deposit + equity = capitalised cost)
-2. **Total principal repaid = loan drawn**, closing balance nil
-3. **Verify the headline IRR by a second route** — money multiple, or NPV at the reported IRR ≈ 0
-4. **Breakeven tariff from BE_Solver matches an independent bisection**
-5. **`sign_changes(eq_cfs)`** — more than one means MIRR, not IRR
-
-Then print the summary to chat:
-```
-── {Project Name} ──
-Project IRR : X.XX%   [vs 15% hurdle → PASS/FAIL]
-Equity IRR  : X.XX%   [or "MIRR X.XX% — IRR undefined, multi-rooted"]
-Min DSCR    : X.XXx   [vs 1.2x min → PASS/FAIL]
-Yr-n DSCR incl. deposit refund : X.XXx
-Payback     : X years
-Breakeven   : Rs.X.XX/kWh   |   Breakeven tenure : X years
-```
-
-Provide the computer:// link so Ram can open the file directly. End with the standing reminder: model output, requires independent professional review before commitment.
-
----
-
-## Sheet Structure Reference
-
-| Sheet | Contents |
-|---|---|
-| **Verdict** | Front sheet, built by the calling script. Capital stack (sources & uses with a nil check), headline metrics vs hurdle, final-year cash bridge, what it takes to hit 15% one variable at a time, tenure ladder, closing Assumed/Flag block |
-| **Assumptions** | All inputs (blue = user input, green = calculated). 5 sections: Technical, OpEx, Capital & Financing, Tax, Outputs |
-| **Debt** | Year-by-year amortisation: opening balance, interest, principal, closing balance. Show the deposit tranche separately |
-| **Depreciation** | IT dep (40% WDV) and Book dep (20% WDV) side by side, with tax shield |
-| **FinCal** | 30-column wide table (years as rows). Income → Tax Loss C/F → MAT Workings → Cash Flows. Project and Equity IRR at bottom |
-| **Project Summary** | Single-page summary: project details, technical, financing, financial metrics. Bank-ready |
-| **BE_Solver** | Breakeven tariff table — tariff scenarios showing equity IRR, highlighting the ≥15% threshold |
-| **Scenarios** | 6 colour-coded heat maps (Tables 1–6 above) |
-
-### Scenarios Sheet Heat Map Colours
-
-| IRR / MIRR | Background | Meaning |
+| Group | Keys | Notes |
 |---|---|---|
-| ≥ 30% | Dark green `#00B050` | Exceptional |
-| 25–30% | Light green `#92D050` | Strong |
-| 20–25% | Pale green `#C6EFCE` | Good |
-| 15–20% | Very pale green `#E2EFDA` | Meets hurdle |
-| 12–15% | Yellow `#FFEB9C` | Below hurdle |
-| < 12% | Red `#FFC7CE` | Reject |
-| ≤ 0% / undefined | Grey | Non-viable |
+| Identity | `spv`, `parent`, `guarantor`, `scheme`, `offtaker`, `offtaker_type`, `site`, `lender`, `sanction_ref`, `facility_ref`, `dpr_ref`, `cod`, `version`, `model_date` | Every reference printed on the Cover. Leave a string empty rather than inventing one. |
+| Technical | `project_type`, `dc_kw`, `dc_ac_ratio`, `yield_kwh`, `yield_source`, `deg_y2`, `deg_y3` | `yield_kwh` is specific yield in kWh per kWp per year. Name its source in `yield_source`; a design estimate and a PVSyst P50 are different claims. |
+| Revenue | `tariff`, `tariff_esc`, `esc_rate`, `esc_start`, `esc_end`, `ppa_years` | `ppa_years` sets the model horizon. Revenue, opex and tariff all stop after it. |
+| Capital cost | `epc_ex_gst_l`, `gst_rate`, `fee_origination_l`, `fee_security_l`, `other_capex_l`, `gst_creditable` | Decomposed on purpose. Never pass a single total: the GST answer changes the depreciation base, and the fees are capitalised. |
+| Financing | `debt_l` **or** `equity_pct`, `margin_min`, `interest`, `term_months`, `moratorium_months`, `repay_blocks`, `dsra_months`, `dsra_rate`, `contingency_months`, `escrow_months`, `security_deposit_l`, `return_deposit` | Set `debt_l` to the sanctioned amount and leave `equity_pct` as `None`; or set `equity_pct` and leave `debt_l` as `None`. `repay_blocks` is the lender's own step-up table as `[[from_inst, to_inst, monthly_principal_rupees], ...]`, numbered from first disbursement, so a table the bank numbers from the end of a moratorium must be shifted by the moratorium months; an empty list gives a level annuity. `dsra_rate` is what the lien-marked deposit earns. |
+| Operating | `om_rate`, `om_basis`, `om_note`, `om_esc`, `ins_rate`, `land_acres`, `land_rate`, `land_esc` | `om_basis` is `"DC"` or `"AC"`. Getting this wrong is a 20% swing in the O&M line. |
+| Tax | `regime`, `rate_concess`, `rate_normal`, `mat_rate`, `ad_claimed`, `dep_accel`, `dep_normal`, `book_dep` | See the tax rules below. |
+| Evaluation | `hurdle`, `dscr_benchmark`, `dscr_is_covenant` | Set `dscr_is_covenant` to `"No"` where the sanction imposes no cover ratio, and the workbook says so on the Summary and the Cover. |
 
----
+To build scenario variants from one template without editing it, set
+`SOLAR_MODEL_OVERRIDE` to a JSON file of `P` keys. Unknown keys are rejected.
 
-## Financial Engine Summary (for reference — do not rewrite)
+## What the engine already handles
 
-The `compute(p, ...)` function runs the full annual model:
+Do not recompute any of this by hand, and do not paste a value where the engine
+puts a formula.
 
-```
-For each year 1..n:
-  Generation:  Yr1 = gen_per_kwp × dc_kw
-               Yr2 = Yr1 × (1 - deg_y2)
-               Yr3+ = prev × (1 - deg_y3)
+- **Debt.** Monthly schedule in rupees, either the lender's step-up blocks or a
+  level annuity, with the instalment capped at the outstanding balance. A
+  lender's own block table can total a few rupees more than the loan; uncapped,
+  the balance runs negative. Annual interest and principal aggregate by
+  `SUMIFS` on the year column.
+- **Depreciation.** Tax written-down value and book written-down value side by
+  side, both for the full horizon, both reconciled on the Checks sheet.
+- **Tax.** Loss carry-forward and set-off, then the full MAT block: liability,
+  credit brought forward, credit generated, credit utilised, credit carried
+  forward. Tax payable is `MAX(normal, MAT) − credit utilised`.
+- **Cover.** DSCR on CFADS, being EBITDA less cash tax. The EBITDA-basis figure
+  is shown on the Returns sheet for comparison with lenders who quote cover
+  before tax, and nowhere else.
+- **Sensitivity.** Tariff and total project cost, five scenarios each, every one
+  a complete mini-model carrying its own loss pool and its own MAT position and
+  the same tariff escalation as the main sheet. The Checks sheet ties each base
+  case back to the Returns sheet to two hundredths of a basis point, because a
+  loose tolerance there is what let a scenario compute tax differently from the
+  model it claimed to vary.
+- **DSRA.** Funded at year 0 from promoter funds, so it is an equity outflow. Its
+  interest compounds inside the lien-marked deposit, is taxed as other income
+  each year, and stays out of CFADS, because a lien-marked deposit is not cash
+  available to service debt. The whole balance, principal plus accumulated
+  interest, is released in the year the loan retires. The deposit is sized on
+  the largest monthly instalment over the life, which is conservative where the
+  schedule steps up. A term that is not a whole number of years is handled: the
+  release falls in the year the last instalment is paid.
+- **Checks.** Thirty-one reconciliations, each recomputing a figure by a second
+  route or against the sanction documents. The sheet is the first thing to read
+  after a rebuild.
 
-  Revenue:     gen_kwh × tariff / 1,00,000
+## Tax rules that are easy to get wrong
 
-  OpEx:        O&M (AC kWp × rate × esc^yr) + Insurance (% capex base) + Land
+**The concessional regime and MAT cannot coexist.** Section 115BAA is now
+section 200 of the Income-tax Act 2025, in force 1 April 2026; MAT moved from
+115JB to section 206. Rates are unchanged and an existing option carries over.
+Section 115JB(5A)(ii) excludes a company in the concessional regime from MAT,
+and Circular 29/2019 confirms no MAT credit survives the election. So with
+`regime = "Concessional"`, `mat_applies` resolves to `"No"` and the MAT block
+returns nil in every year. It is still computed, and the Checks sheet still
+proves it returns nil, because a block that silently disappears is how the
+figure comes back wrong later.
 
-  Debt:        EMI = loan × r × (1+r)^n / ((1+r)^n − 1)
-               Interest = opening_balance × rate
-               Principal = EMI − interest
+**Normal depreciation survives the concessional regime.** Only the additional
+depreciation under section 32(1)(iia) is surrendered. Renewable energy devices
+keep the 40% written-down-value rate under New Appendix I, III(8)(xiii), capped
+at 40% by the proviso to Rule 5(1). So `ad_claimed = "No"` gives 20%.
+A model that returned nil depreciation for 25 years overstated tax by about
+Rs 127 lakhs on a 2.4 MWp project and understated project IRR by 1.64 points.
 
-  IT Dep:      40% WDV each year
-  Book Dep:    20% WDV each year
+**GST on an exempt output stays in the capital cost.** Electricity is exempt under
+Notification 02/2017-CT(Rate) entry 104, HSN 2716, so section 17(2) blocks input
+tax credit and Rule 43 requires proportionate reversal. It cannot be transferred
+to the parent: section 18(3) with Rule 41 allows transfer only on a business
+transfer with liabilities. It cannot be offset against GST on the SPV's own
+legal or consultancy spend either, because those are also inputs, and credit
+offsets output tax. Reverse charge is the only GST such an SPV actually pays,
+and section 49(4) with Rule 85(4) requires it in cash. So `gst_creditable` is
+`"No"` for a DISCOM or any other exempt-output project, and the GST is
+capitalised into the depreciation base.
 
-  IT PBT:      Revenue − OpEx − Interest − IT Dep
-  Loss C/F:    If IT PBT < 0, add to loss pool. If > 0, absorb from pool.
-  Normal Tax:  (IT PBT − loss used) × 25.17%
+## Reading a sanction letter
 
-  Book PBT:    Revenue − OpEx − Interest − Book Dep
-  MAT Liab:    max(0, Book PBT × 15.6%)
-  Actual Tax:  max(Normal Tax, MAT Liab); MAT credit accumulates when MAT > Normal
+- **A promoter margin is a minimum.** A letter saying "promoter margin 19.64% of
+  total project cost" sets the lowest margin the bank will accept. Project cost
+  does not follow from it. Take the cost from the EPC contract and the fee
+  schedule, then test the margin against the floor. `margin_min` holds the
+  floor and the Checks sheet runs the test as `>=`.
+- **No DSCR covenant means no DSCR covenant.** Where the sanction imposes none,
+  say so rather than importing a 1.20x convention and reporting a breach of
+  something that does not exist.
+- **Capitalise the one-time charges.** Processing and origination fees, stamp
+  duty, surcharge, registration, CSI, e-GRASS and advocate fees are part of the
+  project cost and the depreciation base.
 
-  Project CF:  EBITDA − Actual Tax
-  Equity CF:   EBITDA − Actual Tax − Debt Service − (deposit refund in final year)
-  DSCR:        EBITDA / Total Debt Service   (report Yr-n separately incl. refund)
+## Defects this skill exists to prevent
 
-IRR:           Bisection on year-0 outflow + year 1..n CFs
-               VALID ONLY WITH A SINGLE SIGN CHANGE
-MIRR:          Use whenever sign_changes(cfs) > 1 (fin 10%, reinv 8%)
-Breakeven:     Bisection on tariff, and separately on tenure, to reach the hurdle
-```
+Each has a test in `scripts/run_tests.py` or a row on the Checks sheet.
 
----
+1. Depreciation nil for the whole horizon because a toggle returned zero.
+2. DSCR computed on EBITDA and labelled CFADS.
+3. A summary cell reading one column to the right of the IRR it names.
+4. An instalment count multiplied by twelve in place of the instalment itself.
+5. A scenario sheet of hardcoded numbers presented as a live sensitivity.
+6. A scenario that computes tax differently from the model it varies.
+7. A scenario that ignores the tariff escalation the main sheet applies.
+8. A cash-flow formula left pointing at a pre-insertion column letter.
+9. Year-one loss brought forward written as the text `"0"`, which left-aligns
+   into the neighbouring figure and breaks every `>=` comparison downstream.
+10. A check whose comparand is text, so the operator never coerces and the row
+    reads PASS on a false premise.
+11. A "fix" that destroyed two years of carried-forward losses and raised tax by
+    Rs 58 lakhs while reporting success.
+12. A column of text that the column is too narrow to show.
+13. A wrapped note in a row too short to display it.
+14. A project cost back-solved from a stated minimum as though it were an
+    equality.
 
-## Multiple Projects in One Request
+## Output
 
-If Ram provides inputs for more than one project (e.g., uploaded spreadsheet with 2 clients), build **separate workbooks** for each — one file per project. Do not combine into a single multi-sheet file.
+Nine sheets in this order: Cover, Summary, Assumptions, Debt, Depreciation,
+Cash Flow, Returns, Sensitivity, Checks. All money in Rs. Lakhs except the
+monthly debt table, which is in rupees. Blue on cream is an input, black is a
+formula within the sheet, green is a link to another sheet. A4, fit to width,
+repeating header rows, footer on every page.
 
----
+Save to `iCloudDrive\Windows Downloads\Kaamyabi\` in the project subfolder as
+`ProjectName_FinancialModel_vX.Y.xlsx`. Increment the version; never overwrite.
 
-## Reference Files
-
-- `references/builder_template.py` — complete working builder script, v2.0, with all three engine corrections applied and Tables 4–6 built in. Read this before writing any code. Adapt the project dict and output path; do not rewrite the engine.
-
-It handles MAT credit carry-forward, loss pool, breakeven bisection, and scenario heat maps.
+Add the professional-review disclaimer. It is already on the Cover; repeat it in
+the delivery note.

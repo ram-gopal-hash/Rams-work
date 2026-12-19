@@ -17,8 +17,8 @@ Contents:
 A reason survives all six. A detail fails at least one.
 
 **The because test.** Put "because" in front of it and the answer behind it.
-"We should sign with the EPC vendor *because* the scope now includes the DISCOM
-liaison" reads. "We should sign with the EPC vendor *because* their office is in
+"We should sign with the O&M contractor *because* the scope now includes the DISCOM
+liaison" reads. "We should sign with the O&M contractor *because* their office is in
 Thane" does not — that is a fact with no argumentative weight.
 
 **The judgement test.** Does the sentence contain an evaluation, or only an

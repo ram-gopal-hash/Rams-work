@@ -121,6 +121,6 @@ it isn't finished.
 ## Ambiguity
 
 Two signals decide most cases: who reads it, and what they do next. A
-"note on the EPC scope gap" is `email` if it goes to the EPC contractor, `investor`
+"note on the Project Alpha EPC gap" is `email` if it goes to the EPC contractor, `investor`
 if it goes into a board pack, `bank` if it becomes an annexure to a loan
 submission. Same facts, three registers. Ask which.

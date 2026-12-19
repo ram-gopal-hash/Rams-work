@@ -1,0 +1,23 @@
+{
+  "legal_name": "Green2Green Enterprises Private Limited",
+  "brand_line": "Brand: Kaamyabi  |  Rooftop Solar RESCO",
+  "address_lines": [
+    "Mumbai, Maharashtra",
+    "<registered office - supply your own>"
+  ],
+  "gstin": "<redacted - supply your own>",
+  "pan": "<redacted - supply your own>",
+  "cin": "<redacted - supply your own>",
+  "state": "Maharashtra",
+  "state_code": "27",
+  "bank": {
+    "account_name": "<redacted>",
+    "bank": "<redacted>",
+    "branch": "<redacted>",
+    "account_no": "<redacted>",
+    "ifsc": "<redacted>",
+    "swift": "<redacted>"
+  },
+  "signatory": "<authorised signatory>",
+  "signatory_title": "Authorised Signatory"
+}

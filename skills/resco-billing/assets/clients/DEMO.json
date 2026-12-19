@@ -1,0 +1,27 @@
+{
+  "code": "DEMO",
+  "file_tag": "DemoClient",
+  "name": "Demo Industrial Client Pvt Ltd",
+  "address_lines": ["Plot 00, Industrial Estate,", "Maharashtra 400000"],
+  "short_location": "Industrial Estate",
+  "attn": "The Managing Director",
+  "gstin": "Unregistered",
+  "pan": null,
+  "state": "Maharashtra",
+  "state_code": "27",
+  "site": "300 kWp rooftop solar plant at the above premises",
+  "capacity": "300 kWp",
+  "contract": "Power Purchase Agreement dated 01 April 2026",
+  "rate": 6.50,
+  "rate_note": "fixed, per PPA",
+  "gst_mode": "exempt",
+  "billing_start": "2026-04-01",
+  "payment_days": 15,
+  "payment_days_source": "Illustrative - confirm against the PPA payment clause",
+  "meter_basis": "inverter",
+  "inverters": ["1", "2"],
+  "bills_issued": [
+    {"number": "SELLER/DEMO/2026-27/001", "date": "2026-05-03", "period": "2026-04-01 to 2026-04-30",
+     "kwh": "36000.00", "amount_payable": "234000.00"}
+  ]
+}

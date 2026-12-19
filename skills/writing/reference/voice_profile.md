@@ -45,9 +45,9 @@ That is the single strongest signature in the corpus.
 
 ## Habits that show up repeatedly
 
-- **Named actors, not categories.** A named customer in a named town with turnover
-  attached; a named EPC lead; a named promoter with cash in hand. (Names
-  removed for publication.)
+- **Named actors, not categories.** Avadhoot in Kolhapur at Rs 1 crore
+  turnover. Mayur in Nagpur at Rs 6 crore. Ankuli, textiles and foundries,
+  c. 10 cr. Priyank the EPC Success Lead. Shrikant with Rs 2 crore in hand.
   He never writes "a typical EPC" when he can write a person's name and
   their turnover.
 - **`c.` for circa**, before approximate figures: c. 10 cr, c. $12 billion.
@@ -105,7 +105,7 @@ near-total absence of hedging all stay.
 
 Samples in registers not yet covered, each 300+ words, unassisted:
 
-- an email or WhatsApp note to a counterparty (EPC and O&M counterparties)
+- an email or WhatsApp note to a counterparty (the O&M contractor, the EPC contractor)
 - a board or internal memo
 - a LinkedIn post or public comment
 - an investment research piece, if any predate mid-2023

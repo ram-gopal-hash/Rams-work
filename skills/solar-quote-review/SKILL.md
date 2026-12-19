@@ -130,7 +130,7 @@ Close with at most one question: the single unknown that would most change the a
 
 ## Worked example
 
-`assets/example_spec.json` is the first review (anonymised): a residential duplex, 4.96 kWp DCR + 10 kW 3-phase HV hybrid + 10 kWh LFP quoted at ₹10.35L incl. GST.
+`assets/example_spec.json` is the first review: a Chennai duplex, 4.96 kWp DCR + 10 kW 3-phase HV hybrid + 10 kWh LFP quoted at ₹10.35L incl. GST.
 - The tariff was verified to the rupee on two TNPDCL bills.
 - The quote came in about 11% above the top of the market range, with 95% (₹9.84L) payable before delivery.
 - The inverter was 2.2× bill peak demand.
